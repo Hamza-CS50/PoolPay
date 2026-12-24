@@ -1,0 +1,464 @@
+{
+  "entities": {
+    "Committee": {
+      "title": "Committee",
+      "description": "A rotating savings club (ROSCA / BC) owned and managed by an organizer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["PKR"]
+        },
+        "monthlyAmount": {
+          "type": "number"
+        },
+        "totalCycles": {
+          "type": "number"
+        },
+        "currentCycle": {
+          "type": "number"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "nudgeDay": {
+          "type": "number"
+        },
+        "nudgeLanguage": {
+          "type": "string",
+          "enum": ["en", "roman_ur"]
+        },
+        "nudgeTone": {
+          "type": "string",
+          "enum": ["polite", "firm"]
+        },
+        "shareCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["free", "pro"]
+        },
+        "lastNudgeAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "currency",
+        "monthlyAmount",
+        "totalCycles",
+        "currentCycle",
+        "startDate",
+        "nudgeDay",
+        "nudgeLanguage",
+        "nudgeTone",
+        "shareCode",
+        "memberCount",
+        "planTier",
+        "lastNudgeAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "A committee member with payout turn order and organizer-only contact details.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "committeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "initials": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "maskedPhone": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "fullPhone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "payoutTurn": {
+          "type": "number"
+        },
+        "payoutDisbursed": {
+          "type": "boolean"
+        },
+        "payoutReference": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "preferredRail": {
+          "type": "string",
+          "enum": ["Raast", "JazzCash", "Easypaisa", "Bank"]
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "committeeId",
+        "name",
+        "initials",
+        "maskedPhone",
+        "fullPhone",
+        "payoutTurn",
+        "payoutDisbursed",
+        "payoutReference",
+        "preferredRail",
+        "avatarUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "A verified, flagged, rejected, or manual payment record extracted from a receipt screenshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "committeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "cycleNumber": {
+          "type": "number"
+        },
+        "amountPkr": {
+          "type": "number"
+        },
+        "expectedAmountPkr": {
+          "type": "number"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["Raast", "JazzCash", "Easypaisa", "Bank Transfer", "Manual", "Unknown"]
+        },
+        "transactionId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "receiverName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "dateText": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["verified", "flagged", "rejected", "manual"]
+        },
+        "ocrConfidence": {
+          "type": "number"
+        },
+        "flags": {
+          "type": "array"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "committeeId",
+        "memberId",
+        "memberName",
+        "cycleNumber",
+        "amountPkr",
+        "expectedAmountPkr",
+        "provider",
+        "transactionId",
+        "senderName",
+        "receiverName",
+        "dateText",
+        "status",
+        "ocrConfidence",
+        "flags",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A WhatsApp group bot thread message or receipt confirmation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "committeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cycleNumber": {
+          "type": "number"
+        },
+        "senderType": {
+          "type": "string",
+          "enum": ["member", "bot", "organizer"]
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "roman_ur"]
+        },
+        "hasReceiptPreview": {
+          "type": "boolean"
+        },
+        "linkedPaymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "receiptProvider": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "receiptAmountPkr": {
+          "type": "number"
+        },
+        "receiptTid": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "committeeId",
+        "cycleNumber",
+        "senderType",
+        "senderName",
+        "text",
+        "language",
+        "hasReceiptPreview",
+        "linkedPaymentId",
+        "receiptProvider",
+        "receiptAmountPkr",
+        "receiptTid",
+        "createdAt"
+      ]
+    },
+    "PublicLedger": {
+      "title": "PublicLedger",
+      "description": "Sanitized read-only snapshot mirrored for shareable live WhatsApp ledger links without PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "committeeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shareCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["PKR"]
+        },
+        "monthlyAmount": {
+          "type": "number"
+        },
+        "totalCycles": {
+          "type": "number"
+        },
+        "currentCycle": {
+          "type": "number"
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "collectedAmount": {
+          "type": "number"
+        },
+        "paidCount": {
+          "type": "number"
+        },
+        "pendingCount": {
+          "type": "number"
+        },
+        "flaggedCount": {
+          "type": "number"
+        },
+        "currentRecipientName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nudgeDay": {
+          "type": "number"
+        },
+        "lastNudgeAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rosterSummary": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "committeeId",
+        "shareCode",
+        "name",
+        "currency",
+        "monthlyAmount",
+        "totalCycles",
+        "currentCycle",
+        "memberCount",
+        "collectedAmount",
+        "paidCount",
+        "pendingCount",
+        "flaggedCount",
+        "currentRecipientName",
+        "nudgeDay",
+        "lastNudgeAt",
+        "rosterSummary",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/committees/{committeeId}": {
+      "schema": { "$ref": "#/entities/Committee" },
+      "description": "Private organizer-owned committee documents."
+    },
+    "/committees/{committeeId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Members belonging to a committee, including organizer-only full phone numbers."
+    },
+    "/committees/{committeeId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "OCR-verified and manual contribution payment records per cycle."
+    },
+    "/committees/{committeeId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Simulated WhatsApp group conversation and bot OCR confirmations."
+    },
+    "/publicLedgers/{shareCode}": {
+      "schema": { "$ref": "#/entities/PublicLedger" },
+      "description": "Masked read-only committee summary readable via exact share code without login."
+    }
+  }
+}

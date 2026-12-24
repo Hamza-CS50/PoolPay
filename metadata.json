@@ -1,0 +1,6 @@
+{
+  "name": "PoolPay",
+  "description": "Automated committee (ROSCA) manager with WhatsApp bot OCR verification for Raast, JazzCash, and Easypaisa transfer screenshots, live shareable ledgers, and monthly late-payer nudges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,358 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isCommitteeOwner(committeeId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/committees/$(committeeId))
+        && get(/databases/$(database)/documents/committees/$(committeeId)).data.ownerId == request.auth.uid;
+    }
+
+    // Entity validation blueprints (create & update safe - no resource/diff usage)
+    function isValidCommittee(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 240
+        && data.currency == 'PKR'
+        && data.monthlyAmount is number && data.monthlyAmount > 0 && data.monthlyAmount <= 10000000
+        && data.totalCycles is number && data.totalCycles >= 2 && data.totalCycles <= 36
+        && data.currentCycle is number && data.currentCycle >= 1 && data.currentCycle <= 36
+        && data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.nudgeDay is number && data.nudgeDay >= 1 && data.nudgeDay <= 28
+        && data.nudgeLanguage in ['en', 'roman_ur']
+        && data.nudgeTone in ['polite', 'firm']
+        && data.shareCode is string && data.shareCode.size() >= 8 && data.shareCode.size() <= 40 && data.shareCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.memberCount is number && data.memberCount >= 0 && data.memberCount <= 50
+        && data.planTier in ['free', 'pro']
+        && data.lastNudgeAt is string && data.lastNudgeAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, committeeId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.committeeId == committeeId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 4
+        && data.maskedPhone is string && data.maskedPhone.size() >= 4 && data.maskedPhone.size() <= 24
+        && data.fullPhone is string && data.fullPhone.size() <= 24
+        && data.payoutTurn is number && data.payoutTurn >= 1 && data.payoutTurn <= 50
+        && data.payoutDisbursed is bool
+        && data.payoutReference is string && data.payoutReference.size() <= 64
+        && data.preferredRail in ['Raast', 'JazzCash', 'Easypaisa', 'Bank']
+        && data.avatarUrl is string && data.avatarUrl.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data, committeeId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.committeeId == committeeId
+        && data.memberId is string && isValidId(data.memberId)
+        && data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80
+        && data.cycleNumber is number && data.cycleNumber >= 1 && data.cycleNumber <= 36
+        && data.amountPkr is number && data.amountPkr >= 0 && data.amountPkr <= 10000000
+        && data.expectedAmountPkr is number && data.expectedAmountPkr >= 1 && data.expectedAmountPkr <= 10000000
+        && data.provider in ['Raast', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Manual', 'Unknown']
+        && data.transactionId is string && data.transactionId.size() <= 80
+        && data.senderName is string && data.senderName.size() <= 100
+        && data.receiverName is string && data.receiverName.size() <= 100
+        && data.dateText is string && data.dateText.size() <= 60
+        && data.status in ['verified', 'flagged', 'rejected', 'manual']
+        && data.ocrConfidence is number && data.ocrConfidence >= 0 && data.ocrConfidence <= 1
+        && data.flags is list && data.flags.size() <= 10 && (data.flags.size() == 0 || data.flags[0] is string)
+        && data.summary is string && data.summary.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, committeeId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.committeeId == committeeId
+        && data.cycleNumber is number && data.cycleNumber >= 1 && data.cycleNumber <= 36
+        && data.senderType in ['member', 'bot', 'organizer']
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1500
+        && data.language in ['en', 'roman_ur']
+        && data.hasReceiptPreview is bool
+        && data.linkedPaymentId is string && data.linkedPaymentId.size() <= 128
+        && data.receiptProvider is string && data.receiptProvider.size() <= 40
+        && data.receiptAmountPkr is number && data.receiptAmountPkr >= 0 && data.receiptAmountPkr <= 10000000
+        && data.receiptTid is string && data.receiptTid.size() <= 80
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicLedger(data, shareCode) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.committeeId is string && isValidId(data.committeeId)
+        && data.shareCode == shareCode
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.currency == 'PKR'
+        && data.monthlyAmount is number && data.monthlyAmount >= 1 && data.monthlyAmount <= 10000000
+        && data.totalCycles is number && data.totalCycles >= 2 && data.totalCycles <= 36
+        && data.currentCycle is number && data.currentCycle >= 1 && data.currentCycle <= 36
+        && data.memberCount is number && data.memberCount >= 0 && data.memberCount <= 50
+        && data.collectedAmount is number && data.collectedAmount >= 0 && data.collectedAmount <= 500000000
+        && data.paidCount is number && data.paidCount >= 0 && data.paidCount <= 50
+        && data.pendingCount is number && data.pendingCount >= 0 && data.pendingCount <= 50
+        && data.flaggedCount is number && data.flaggedCount >= 0 && data.flaggedCount <= 50
+        && data.currentRecipientName is string && data.currentRecipientName.size() <= 80
+        && data.nudgeDay is number && data.nudgeDay >= 1 && data.nudgeDay <= 28
+        && data.lastNudgeAt is string && data.lastNudgeAt.size() <= 40
+        && data.rosterSummary is list && data.rosterSummary.size() <= 50 && (data.rosterSummary.size() == 0 || data.rosterSummary[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Committees (organizer-owned private workspace)
+    match /committees/{committeeId} {
+      allow get: if isSignedIn() && isValidId(committeeId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(committeeId)
+        && incoming().keys().hasAll([
+          'ownerId', 'name', 'description', 'currency', 'monthlyAmount',
+          'totalCycles', 'currentCycle', 'startDate', 'nudgeDay',
+          'nudgeLanguage', 'nudgeTone', 'shareCode', 'memberCount',
+          'planTier', 'lastNudgeAt', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'name', 'description', 'currency', 'monthlyAmount',
+          'totalCycles', 'currentCycle', 'startDate', 'nudgeDay',
+          'nudgeLanguage', 'nudgeTone', 'shareCode', 'memberCount',
+          'planTier', 'lastNudgeAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidCommittee(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(committeeId)
+        && isValidCommittee(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update committee settings, nudge rules, or active cycle
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'currentCycle', 'nudgeDay', 'nudgeLanguage',
+            'nudgeTone', 'memberCount', 'planTier', 'lastNudgeAt', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified() && isValidId(committeeId) && existing().ownerId == request.auth.uid;
+
+      // 2. Members subcollection (contains organizer-only fullPhone PII)
+      match /members/{memberId} {
+        allow get: if isSignedIn() && isValidId(committeeId) && isValidId(memberId) && existing().ownerId == request.auth.uid;
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && resource.data.committeeId == committeeId;
+
+        allow create: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(memberId)
+          && incoming().keys().hasAll([
+            'ownerId', 'committeeId', 'name', 'initials', 'maskedPhone',
+            'fullPhone', 'payoutTurn', 'payoutDisbursed', 'payoutReference',
+            'preferredRail', 'avatarUrl', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'committeeId', 'name', 'initials', 'maskedPhone',
+            'fullPhone', 'payoutTurn', 'payoutDisbursed', 'payoutReference',
+            'preferredRail', 'avatarUrl', 'createdAt', 'updatedAt'
+          ])
+          && isValidMember(incoming(), committeeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isCommitteeOwner(committeeId);
+
+        allow update: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(memberId)
+          && isValidMember(incoming(), committeeId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().committeeId == existing().committeeId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isCommitteeOwner(committeeId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'initials', 'maskedPhone', 'fullPhone',
+              'payoutTurn', 'payoutDisbursed', 'payoutReference',
+              'preferredRail', 'avatarUrl', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(memberId)
+          && existing().ownerId == request.auth.uid
+          && isCommitteeOwner(committeeId);
+      }
+
+      // 3. Payments subcollection
+      match /payments/{paymentId} {
+        allow get: if isSignedIn() && isValidId(committeeId) && isValidId(paymentId) && existing().ownerId == request.auth.uid;
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && resource.data.committeeId == committeeId;
+
+        allow create: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(paymentId)
+          && incoming().keys().hasAll([
+            'ownerId', 'committeeId', 'memberId', 'memberName', 'cycleNumber',
+            'amountPkr', 'expectedAmountPkr', 'provider', 'transactionId',
+            'senderName', 'receiverName', 'dateText', 'status', 'ocrConfidence',
+            'flags', 'summary', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'committeeId', 'memberId', 'memberName', 'cycleNumber',
+            'amountPkr', 'expectedAmountPkr', 'provider', 'transactionId',
+            'senderName', 'receiverName', 'dateText', 'status', 'ocrConfidence',
+            'flags', 'summary', 'createdAt', 'updatedAt'
+          ])
+          && isValidPayment(incoming(), committeeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isCommitteeOwner(committeeId);
+
+        allow update: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(paymentId)
+          && isValidPayment(incoming(), committeeId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().committeeId == existing().committeeId
+          && incoming().memberId == existing().memberId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isCommitteeOwner(committeeId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'amountPkr', 'transactionId', 'summary', 'flags', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(paymentId)
+          && existing().ownerId == request.auth.uid
+          && isCommitteeOwner(committeeId);
+      }
+
+      // 4. WhatsApp Bot Messages subcollection
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(committeeId) && isValidId(messageId) && existing().ownerId == request.auth.uid;
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid && resource.data.committeeId == committeeId;
+
+        allow create: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(messageId)
+          && incoming().keys().hasAll([
+            'ownerId', 'committeeId', 'cycleNumber', 'senderType', 'senderName',
+            'text', 'language', 'hasReceiptPreview', 'linkedPaymentId',
+            'receiptProvider', 'receiptAmountPkr', 'receiptTid', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId', 'committeeId', 'cycleNumber', 'senderType', 'senderName',
+            'text', 'language', 'hasReceiptPreview', 'linkedPaymentId',
+            'receiptProvider', 'receiptAmountPkr', 'receiptTid', 'createdAt'
+          ])
+          && isValidChatMessage(incoming(), committeeId)
+          && incoming().createdAt == request.time
+          && isCommitteeOwner(committeeId);
+
+        allow update: if false;
+        allow delete: if isVerified()
+          && isValidId(committeeId)
+          && isValidId(messageId)
+          && existing().ownerId == request.auth.uid
+          && isCommitteeOwner(committeeId);
+      }
+    }
+
+    // 5. Public sanitized read-only ledger snapshot (no PII, exact shareCode get only)
+    match /publicLedgers/{shareCode} {
+      allow get: if isValidId(shareCode);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(shareCode)
+        && incoming().keys().hasAll([
+          'ownerId', 'committeeId', 'shareCode', 'name', 'currency',
+          'monthlyAmount', 'totalCycles', 'currentCycle', 'memberCount',
+          'collectedAmount', 'paidCount', 'pendingCount', 'flaggedCount',
+          'currentRecipientName', 'nudgeDay', 'lastNudgeAt', 'rosterSummary',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'committeeId', 'shareCode', 'name', 'currency',
+          'monthlyAmount', 'totalCycles', 'currentCycle', 'memberCount',
+          'collectedAmount', 'paidCount', 'pendingCount', 'flaggedCount',
+          'currentRecipientName', 'nudgeDay', 'lastNudgeAt', 'rosterSummary',
+          'updatedAt'
+        ])
+        && isValidPublicLedger(incoming(), shareCode)
+        && incoming().updatedAt == request.time
+        && isCommitteeOwner(incoming().committeeId);
+
+      allow update: if isVerified()
+        && isValidId(shareCode)
+        && isValidPublicLedger(incoming(), shareCode)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().committeeId == existing().committeeId
+        && incoming().shareCode == existing().shareCode
+        && incoming().updatedAt == request.time
+        && isCommitteeOwner(existing().committeeId)
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'monthlyAmount', 'totalCycles', 'currentCycle', 'memberCount',
+            'collectedAmount', 'paidCount', 'pendingCount', 'flaggedCount',
+            'currentRecipientName', 'nudgeDay', 'lastNudgeAt', 'rosterSummary',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(shareCode)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}
